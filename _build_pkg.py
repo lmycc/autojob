@@ -43,13 +43,22 @@ for root, dirs, files in os.walk(SRC):
 print('autojob package built at:', DST)
 
 # setup.py 的 long_description 读取打包目录内的 README，保持与仓库最新文档同步
-shutil.copy2(os.path.join(os.path.dirname(__file__), 'README.md'),
-             os.path.join(BUILD, 'README.md'))
+for readme in ('README.md', 'README.zh_CN.md'):
+    shutil.copy2(os.path.join(os.path.dirname(__file__), readme),
+                 os.path.join(BUILD, readme))
 
 # 构建 wheel 与源码包
 subprocess.run(
     [sys.executable, 'setup.py', 'sdist', 'bdist_wheel'], cwd=BUILD, check=True
 )
+
+# PyPI 要求 sdist 文件名使用归一化后的项目名（下划线），setuptools 生成的是连字符
+dist_dir = os.path.join(BUILD, 'dist')
+for name in os.listdir(dist_dir):
+    if '-' in name and name.endswith('.tar.gz'):
+        version = name[:-len('.tar.gz')].rsplit('-', 1)[1]
+        normalized = 'django_autojob-' + version + '.tar.gz'
+        os.replace(os.path.join(dist_dir, name), os.path.join(dist_dir, normalized))
 
 # 构建结束后清理编译中间目录，只保留 dist 产物
 for name in ('build', 'django_autojob.egg-info'):
